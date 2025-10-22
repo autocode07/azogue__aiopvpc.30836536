@@ -1,0 +1,133 @@
+# Changelog
+
+## [v2.3.0](https://github.com/azogue/aiopvpc/tree/v2.3.0) - Decrease API refresh rate and try to avoid banning (2021-12-01)
+
+[Full Changelog](https://github.com/azogue/aiopvpc/compare/v2.3.0...v2.2.4)
+
+Quick-Fix Release motivated by the last change in the ESIOS server (on 2021-11-30 😱),
+which is now apparently banning HomeAssistant requests,
+filtering us out because of the 'User-Agent' headers data 😤,
+as the server is returning a 403 status code error for a PUBLIC url 🤷.
+
+**Changes:**
+
+* :zap: **Substantially decrease the number of API requests to ESIOS**,
+avoiding unnecesary calls to refresh data for the same electricity prices.
+  Before, when used from the `pvpc_hourly_pricing` HA Core integration,
+the ESIOS API was called 2 times/hour from 0h to 20h, and 4 times/hour in the evening,
+from 20h to 0h, retrieving today + tomorrow prices.
+  This makes a total of ~56 requests/day, which is _not a lot_ 😅,
+but it seems the aggregated total for the HA user base (🔥 >30k requests/day just
+counting users pushing HA analytics) is being some kind of a problem for ESIOS,
+as it looks like they're trying to bane us 🥺😭
+  Now, the API handler avoids calls to retrieve already available prices,
+cutting down the number of requests to just 1-2 requests/day 🤩
+
+* :bug: **Set standard `User-Agent` header info**, to try to avoid server-side banning 🙈,
+and _rotate_ it if banning is detected, using common User-Agent browser identifiers.
+
+* :recycle: Minor code refactor to prepare for future library changes, in order to move to authenticated API endpoints in future versions.
+
+## [v2.2.4](https://github.com/azogue/aiopvpc/tree/v2.2.4) - Split today / tomorrow price sensor attributes (2021-11-20)
+
+[Full Changelog](https://github.com/azogue/aiopvpc/compare/v2.2.4...v2.2.2)
+
+**Changes:**
+
+* Generate different sets of sensor attributes for hourly prices for current day and for the next day (available at evening), so attrs like `price_position` or `price_ratio` don't change for the current day when next-day prices are received.
+
+## [v2.2.2](https://github.com/azogue/aiopvpc/tree/v2.2.2) - Migrate CI from travis to gh-actions (2021-11-04)
+
+[Full Changelog](https://github.com/azogue/aiopvpc/compare/v2.2.2...v2.2.1)
+
+**Changes:**
+
+* :art: Add isort to pre-commit config
+* :green_heart: Add configuration for pre-commit.ci to run linter checks there
+* :green_heart: CI flow with GitHub Actions to
+  - install library with `poetry`
+  - run tests
+  - upload coverage when merging to master
+  - publish a new pypi version when merging to master if `pyproject.toml` changes
+* :fire: Remove previus travis CI config
+
+## [v2.2.1](https://github.com/azogue/aiopvpc/tree/v2.2.1) - Quickfix for 403 status code from ESIOS API (2021-11-03)
+
+[Full Changelog](https://github.com/azogue/aiopvpc/compare/v2.2.1...v2.2.0)
+
+**Changes:**
+
+* Fix Esios request returning a 403 status code since 2021-11-02, by:
+  - just adding an 'User-Agent' to request headers, if `aiohttp==3.7.4.post0`
+  - or upgrading to `aiohttp==3.8.0`, where it is not needed and the original request works like before
+* Add better error logging for this 'forbidden' error if reappears in the future
+* Update deps, requiring holidays>0.11.1
+
+## [v2.2.0](https://github.com/azogue/aiopvpc/tree/v2.2.0) - New sensor attributes for new tariff 2.0TD (2021-06-12)
+
+[Full Changelog](https://github.com/azogue/aiopvpc/compare/v2.2.0...v2.1.2)
+
+**Changes:**
+
+* Determine tariff period (P1/P2/P3) for current hour, and calculate the delta hours to the next one, publishing attributes `period`, `next_period`, and `hours_to_next_period`
+* Add `price_ratio`, `max_price`, and `max_price_at` attributes
+* When there are cheaper prices ahead, add attributes `next_better_price`, `hours_to_better_price`, and `num_better_prices_ahead`
+* Add `price_position` attribute (1 for cheaper price, 24 for the most high-priced), as suggested by @r-jordan in #23
+* Add contracted power in kW as new parameters (power for P1/P2 and power for P3) to show the `available_power` for each period
+* Use `holidays` library to retrieve national holidays where to apply the valley period P3 for the full day
+
+## [v2.1.2](https://github.com/azogue/aiopvpc/tree/v2.1.2) - Quick adapt to new tariff 2.0TD (2021-05-31)
+
+[Full Changelog](https://github.com/azogue/aiopvpc/compare/v2.1.2...v2.1.1)
+
+**Changes:**
+
+- Use "PCB" and "CYM" keys to retrieve prices for dates > 2021-06-01 to match new JSON from Esios API for new '2.0 TD' tariff.
+- Add new flag to set prices for Ceuta & Melilla (to use "CYM" identifier instead of "PCB")
+
+## [v2.1.1](https://github.com/azogue/aiopvpc/tree/v2.1.1) - Fix prices badly assigned outside default timezone (2021-05-16)
+
+[Full Changelog](https://github.com/azogue/aiopvpc/compare/v2.1.1...v2.0.2)
+
+**Changes:**
+
+- Remove `pytz` dependency and handle timezones with `zoneinfo` (related to [this article](https://developers.home-assistant.io/blog/2021/05/07/switch-pytz-to-python-dateutil)),
+  and adapt to use input timezone as a time zone object or a string identifier.
+- **Fix prices being badly assigned in Canary Islands timezone**.
+  Before, prices where **assumed absolute in time**, and marked with tz-aware UTC datetimes,
+  but that behavior was incorrect 😔, as prices are applicable _by-hour_, independently of the timezone.
+  So now the produced prices are **shifted**, to apply the correct ones for each local hour, so given the price at 10AM,
+  it will be the same across all timezones. THIS IS A **BREAKING CHANGE** over the old behavior, if you live in the Canary Islands (because before the prices were incorrect!)
+- Fix sensor attributes in month changes (there were badly tagged as "price last day" instead of "price next day" 🤪).
+- Update tests suite to use `pytest-asyncio` instead of `pytest-aiohttp`, add `mypy` to pre-commit, and a general dependency update.
+
+## [v2.0.2](https://github.com/azogue/aiopvpc/tree/v2.0.2) - Unpinned requirements (2020-08-04)
+
+[Full Changelog](https://github.com/azogue/aiopvpc/compare/v2.0.1...v2.0.2)
+
+**Changes:**
+
+- Fix outdated pinned requirements by setting just a minimal version, and syncing those with HomeAssistant
+
+## [v2.0.1](https://github.com/azogue/aiopvpc/tree/v2.0.1) - Add methods to download a range of days (2020-05-07)
+
+[Full Changelog](https://github.com/azogue/aiopvpc/compare/v1.0.2...v2.0.1)
+
+**Implemented enhancements:**
+
+- Async & blocking methods to download prices for a range of days.
+- Use an `asyncio.Queue` to control concurrency for downloading a bunch of days, by creating a `concurrency_calls` number of workers.
+- Make specific tariff optional, to get ALL PVPC detailed data when None, with schema `Dict[datetime, Dict[str, float]` instead of tariff-specific `Dict[datetime, float]`.
+
+**Changes:**
+
+- Make rest of init parameters also optional, to easier instantiation with `PVPCData()`.
+- Add minimal doc in README and an example of use for bulk download of PVPC prices
+
+## [v1.0.2](https://github.com/azogue/aiopvpc/tree/v1.0.2) - Fix timezone support outside Europe/Madrid zone.
+
+## [1.0.0] - Initial
+
+**Implemented**
+
+- Basic data handler `PVPCData` to `.async_update_prices` and `process_state_and_attributes` for the PVPC HA sensor.
