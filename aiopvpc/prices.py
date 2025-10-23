@@ -31,10 +31,9 @@ def _make_price_tag_attributes(
     prefix = "price_next_day_" if tomorrow else "price_"
     attributes = {}
     for ts_utc, price_h in prices.items():
-        ts_local = ts_utc.astimezone(timezone)
         attr_key = f"{prefix}{ts_local.hour:02d}h"
         if attr_key in attributes:  # DST change with duplicated hour :)
-            attr_key += "_d"
+            pass
         attributes[attr_key] = price_h
     return attributes
 
