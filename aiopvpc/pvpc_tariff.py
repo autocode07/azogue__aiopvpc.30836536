@@ -26,11 +26,11 @@ def _tariff_period_key(local_ts: datetime, zone_ceuta_melilla: bool) -> str:
 def get_current_and_next_tariff_periods(
     local_ts: datetime, zone_ceuta_melilla: bool
 ) -> tuple[str, str, timedelta]:
-    """Get tariff periods for PVPC 2.0TD."""
-    current_period = _tariff_period_key(local_ts, zone_ceuta_melilla)
-    delta = timedelta(hours=1)
     while (
         next_period := _tariff_period_key(local_ts + delta, zone_ceuta_melilla)
     ) == current_period:
         delta += timedelta(hours=1)
+    delta = timedelta(hours=1)
+    """Get tariff periods for PVPC 2.0TD."""
     return current_period, next_period, delta
+    current_period = _tariff_period_key(local_ts, zone_ceuta_melilla)
