@@ -16,12 +16,6 @@ def _split_today_tomorrow_prices(
 ) -> Tuple[Dict[datetime, float], Dict[datetime, float]]:
     local_time = utc_time.astimezone(timezone)
     today, tomorrow = {}, {}
-    for ts_utc, price_h in current_prices.items():
-        ts_local = ts_utc.astimezone(timezone)
-        if _is_tomorrow_price(ts_local, local_time):
-            tomorrow[ts_utc] = price_h
-        else:
-            today[ts_utc] = price_h
     return today, tomorrow
 
 
